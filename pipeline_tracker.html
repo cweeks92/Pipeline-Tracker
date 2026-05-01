@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Pipeline Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --font: 'DM Sans', system-ui, sans-serif;
+    --bg: #ffffff;
+    --bg-surface: #f5f5f3;
+    --bg-page: #f0efed;
+    --text: #1a1a1a;
+    --text-secondary: #6b6b6b;
+    --text-tertiary: #a0a0a0;
+    --border: rgba(0,0,0,0.1);
+    --border-mid: rgba(0,0,0,0.18);
+    --radius: 8px;
+    --radius-lg: 12px;
+    --red-bg: #FCEBEB; --red-text: #501313; --red-badge: #F7C1C1; --red-mid: #A32D2D;
+    --blue-bg: #E6F1FB; --blue-text: #042C53; --blue-badge: #B5D4F4; --blue-mid: #185FA5;
+    --amber: #854F0B;
+    --green-dot: #3B6D11; --amber-dot: #BA7517; --gray-dot: #B4B2A9;
+    --canceled-bg: #f5f5f3; --canceled-text: #a0a0a0;
+  }
+  body { font-family: var(--font); background: var(--bg-page); color: var(--text); font-size: 14px; line-height: 1.5; min-height: 100vh; }
+  .page { max-width: 1200px; margin: 0 auto; padding: 28px 24px; }
+
+  /* header */
+  .hd { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 28px; flex-wrap: wrap; gap: 12px; }
+  .hd-left h1 { font-size: 32px; font-weight: 500; color: var(--text); letter-spacing: -0.5px; }
+  .hd-left p { font-size: 13px; color: var(--text-secondary); margin-top: 3px; }
+  .hd-right { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding-top: 6px; }
+  .btn { font-family: var(--font); font-size: 13px; padding: 7px 14px; border: 1px solid var(--border-mid); border-radius: var(--radius); cursor: pointer; background: var(--bg); color: var(--text); transition: background 0.12s; }
+  .btn:hover { background: var(--bg-surface); }
+  .btn-primary { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .btn-primary:hover { background: #333; }
+
+  /* summary metrics */
+  .metrics-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px,1fr)); gap: 12px; margin-bottom: 16px; }
+  .metric { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 14px 16px; }
+  .metric-label { font-size: 12px; color: var(--text-secondary); margin-bottom: 5px; }
+  .metric-val { font-size: 26px; font-weight: 500; color: var(--text); }
+  .metric-val.red { color: var(--red-mid); }
+  .metric-val.amber { color: var(--amber); }
+  .metric-val.green { color: #3B6D11; }
+
+  /* forecast bar */
+  .forecast-card { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 16px 20px; margin-bottom: 16px; }
+  .forecast-title { font-size: 12px; font-weight: 500; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 14px; }
+  .forecast-grid { display: flex; gap: 0; flex-wrap: wrap; }
+  .forecast-item { flex: 1; min-width: 100px; padding: 0 16px; border-right: 1px solid var(--border); }
+  .forecast-item:first-child { padding-left: 0; }
+  .forecast-item:last-child { border-right: none; }
+  .fi-label { font-size: 11px; color: var(--text-secondary); margin-bottom: 3px; }
+  .fi-val { font-size: 20px; font-weight: 500; color: var(--text); }
+  .fi-sub { font-size: 11px; color: var(--text-tertiary); margin-top: 1px; }
+  .fi-val.total { color: #185FA5; font-size: 22px; }
+
+  /* rep breakdown */
+  .rep-card { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 16px 20px; margin-bottom: 20px; }
+  .rep-card-title { font-size: 12px; font-weight: 500; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 14px; }
+  .rep-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px,1fr)); gap: 10px; }
+  .rep-chip { background: var(--bg-surface); border-radius: var(--radius); padding: 10px 14px; }
+  .rep-name { font-size: 13px; font-weight: 500; color: var(--text); margin-bottom: 3px; }
+  .rep-pipe { font-size: 18px; font-weight: 500; color: var(--text); }
+  .rep-deals { font-size: 11px; color: var(--text-tertiary); margin-top: 2px; }
+  .rep-forecast { font-size: 11px; color: #3B6D11; margin-top: 1px; }
+
+  /* legend */
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 20px; align-items: center; }
+  .legend strong { color: var(--text); font-weight: 500; }
+  .ldot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+
+  /* sections */
+  .section { margin-bottom: 28px; }
+  .section-head { font-size: 11px; font-weight: 500; letter-spacing: 0.07em; text-transform: uppercase; color: var(--text-tertiary); padding-bottom: 8px; border-bottom: 1px solid var(--border); margin-bottom: 0; }
+  .section-head.overdue { color: var(--red-mid); }
+  .section-head.upcoming { color: var(--blue-mid); }
+
+  /* table */
+  table { width: 100%; border-collapse: collapse; font-size: 13px; table-layout: fixed; }
+  th { font-size: 11px; font-weight: 500; color: var(--text-secondary); text-align: left; padding: 8px 10px; background: var(--bg-surface); border-bottom: 1px solid var(--border); }
+  th:nth-child(1) { width: 78px; }
+  th:nth-child(2) { width: 150px; }
+  th:nth-child(3) { width: 70px; }
+  th:nth-child(4) { width: 100px; }
+  th:nth-child(5) { width: auto; }
+  th:last-child { width: 140px; }
+  td { padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+  tr:last-child td { border-bottom: none; }
+  tr.row-overdue td { background: var(--red-bg); color: var(--red-text); }
+  tr.row-upcoming td { background: var(--blue-bg); color: var(--blue-text); }
+  tr.row-normal:hover td { background: var(--bg-surface); }
+  tr.row-canceled td { background: var(--canceled-bg); color: var(--canceled-text); text-decoration: line-through; }
+  tr.row-canceled .ae-badge { background: #e8e8e6; color: #aaa; text-decoration: none; }
+  tr.row-canceled .actions .btn-xs { opacity: 0.6; }
+  .ae-badge { display: inline-block; padding: 2px 9px; border-radius: 5px; font-size: 11px; font-weight: 500; background: var(--bg-surface); color: var(--text-secondary); }
+  tr.row-overdue .ae-badge { background: var(--red-badge); color: var(--red-mid); }
+  tr.row-upcoming .ae-badge { background: var(--blue-badge); color: var(--blue-mid); }
+  .cdot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; vertical-align: middle; flex-shrink: 0; }
+  .notes-cell { font-style: italic; color: var(--text-secondary); font-size: 12px; }
+  tr.row-overdue .notes-cell { color: #791F1F; }
+  tr.row-upcoming .notes-cell { color: #0C447C; }
+  .actions { display: flex; gap: 4px; flex-wrap: nowrap; }
+  .btn-xs { font-family: var(--font); font-size: 11px; padding: 3px 7px; border: 1px solid var(--border-mid); border-radius: 5px; cursor: pointer; background: var(--bg); color: var(--text-secondary); }
+  .btn-xs:hover { background: var(--bg-surface); }
+  .btn-xs.cancel { color: var(--red-mid); }
+  .btn-xs.restore { color: #3B6D11; }
+  .empty-cell { color: var(--text-tertiary); font-style: italic; text-align: center; padding: 18px; }
+
+  /* show canceled toggle */
+  .show-canceled-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; color: var(--text-secondary); cursor: pointer; }
+  .show-canceled-row input { cursor: pointer; }
+
+  /* modals */
+  .overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.42); z-index: 200; align-items: flex-start; justify-content: center; padding-top: 60px; overflow-y: auto; }
+  .overlay.open { display: flex; }
+  .modal { background: #ffffff; border: 1px solid rgba(0,0,0,0.18); border-radius: 12px; padding: 22px 24px; width: 460px; max-width: 95vw; font-family: 'DM Sans', system-ui, sans-serif; position: relative; margin-bottom: 40px; }
+  .modal.wide { width: 540px; }
+  .modal h2 { font-size: 15px; font-weight: 500; color: #1a1a1a; margin-bottom: 16px; }
+  .modal label { font-size: 12px; color: #6b6b6b; display: block; margin-bottom: 3px; margin-top: 12px; }
+  .modal input, .modal select, .modal textarea { width: 100%; font-family: 'DM Sans', system-ui, sans-serif; font-size: 13px; padding: 8px 10px; border: 1px solid rgba(0,0,0,0.18); border-radius: 8px; background: #ffffff; color: #1a1a1a; outline: none; }
+  .modal input:focus, .modal select:focus, .modal textarea:focus { border-color: #888; }
+  .modal textarea { height: 68px; resize: vertical; }
+  .modal-footer { display: flex; gap: 8px; margin-top: 18px; justify-content: flex-end; align-items: center; }
+  .fu-row { display: flex; gap: 8px; }
+  .fu-row input { flex: 1; }
+
+  /* batch */
+  .batch-ae-bar { background: var(--bg-surface); border-radius: var(--radius); padding: 10px 14px; margin-bottom: 12px; display: flex; align-items: center; gap: 10px; }
+  .batch-ae-bar label { font-size: 12px; color: var(--text-secondary); white-space: nowrap; margin: 0; }
+  .batch-ae-bar input { flex: 1; min-width: 0; font-family: var(--font); font-size: 13px; padding: 7px 10px; border: 1px solid var(--border-mid); border-radius: var(--radius); background: #ffffff; color: #1a1a1a; outline: none; }
+  .batch-list { display: flex; flex-direction: column; gap: 10px; max-height: 340px; overflow-y: auto; margin-bottom: 10px; padding-right: 2px; }
+  .batch-row { background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; position: relative; }
+  .batch-row-num { font-size: 11px; color: var(--text-tertiary); margin-bottom: 8px; font-weight: 500; }
+  .batch-fields { display: flex; gap: 8px; margin-bottom: 7px; flex-wrap: wrap; }
+  .batch-fields input, .batch-fields select { font-family: var(--font); font-size: 12px; padding: 6px 8px; border: 1px solid var(--border-mid); border-radius: var(--radius); background: #ffffff; color: #1a1a1a; outline: none; flex: 1; min-width: 80px; }
+  .batch-fields input[type=number] { flex: 0 0 90px; }
+  .batch-notes-input { width: 100%; font-family: var(--font); font-size: 12px; padding: 6px 8px; border: 1px solid var(--border-mid); border-radius: var(--radius); background: #ffffff; color: #1a1a1a; outline: none; }
+  .btn-remove { position: absolute; top: 10px; right: 12px; font-family: var(--font); font-size: 11px; padding: 2px 8px; border: 1px solid var(--border); border-radius: 4px; cursor: pointer; background: #ffffff; color: var(--text-tertiary); }
+  .btn-remove:hover { color: var(--red-mid); border-color: #F09595; background: var(--red-bg); }
+  .btn-add-row { font-family: var(--font); font-size: 12px; padding: 7px; border: 1px dashed var(--border-mid); border-radius: var(--radius); cursor: pointer; background: transparent; color: var(--text-secondary); width: 100%; margin-bottom: 2px; }
+  .btn-add-row:hover { background: var(--bg-surface); }
+
+  .ai-preview { display: none; margin-top: 12px; padding: 12px; background: var(--bg-surface); border-radius: var(--radius); font-size: 12px; color: var(--text-secondary); border: 1px solid var(--border); }
+  .ai-preview strong { color: var(--text); }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="hd">
+    <div class="hd-left">
+      <h1>Pipeline tracker</h1>
+      <p id="today-label"></p>
+    </div>
+    <div class="hd-right">
+      <button class="btn" id="btn-record" onclick="openRecord()" style="display:flex;align-items:center;gap:6px;border-color:#185FA5;color:#185FA5">⏎ Paste transcript</button>
+      <button class="btn" onclick="openBatch()">+ Add Pipeline</button>
+    </div>
+  </div>
+
+  <!-- summary metrics -->
+  <div class="metrics-row">
+    <div class="metric"><div class="metric-label">Active deals</div><div class="metric-val" id="m-total">0</div></div>
+    <div class="metric"><div class="metric-label">Total pipeline</div><div class="metric-val" id="m-value">$0</div></div>
+    <div class="metric"><div class="metric-label">Follow-ups today</div><div class="metric-val amber" id="m-today">0</div></div>
+    <div class="metric"><div class="metric-label">Overdue</div><div class="metric-val red" id="m-overdue">0</div></div>
+    <div class="metric"><div class="metric-label">Weighted forecast</div><div class="metric-val green" id="m-forecast">$0</div></div>
+  </div>
+
+  <!-- forecast breakdown -->
+  <div class="forecast-card">
+    <div class="forecast-title">Forecast breakdown</div>
+    <div class="forecast-grid" id="forecast-grid"></div>
+  </div>
+
+  <!-- rep breakdown -->
+  <div class="rep-card">
+    <div class="rep-card-title">Pipeline by rep</div>
+    <div class="rep-grid" id="rep-grid"></div>
+  </div>
+
+  <!-- legend -->
+  <div class="legend">
+    <strong>Confidence:</strong>
+    <span><span class="ldot" style="background:var(--green-dot)"></span>Verbal (90%)</span>
+    <span><span class="ldot" style="background:var(--amber-dot)"></span>Shaky (20%)</span>
+    <span><span class="ldot" style="background:var(--gray-dot)"></span>Standard (40%)</span>
+  </div>
+
+  <div class="section" id="sec-overdue" style="display:none">
+    <div class="section-head overdue">Overdue — needs follow-up</div>
+    <table><thead><tr><th>AE</th><th>Contact</th><th>Size</th><th>Follow-up</th><th>Notes</th><th>Actions</th></tr></thead>
+    <tbody id="tbody-overdue"></tbody></table>
+  </div>
+
+  <div class="section">
+    <div class="section-head upcoming">Today's follow-ups</div>
+    <table><thead><tr><th>AE</th><th>Contact</th><th>Size</th><th>Follow-up</th><th>Notes</th><th>Actions</th></tr></thead>
+    <tbody id="tbody-today"></tbody></table>
+  </div>
+
+  <div class="section">
+    <div class="section-head">All active deals</div>
+    <table><thead><tr><th>AE</th><th>Contact</th><th>Size</th><th>Follow-up</th><th>Notes</th><th>Actions</th></tr></thead>
+    <tbody id="tbody-all"></tbody></table>
+    <label class="show-canceled-row">
+      <input type="checkbox" id="show-canceled" onchange="render()" /> Show canceled deals
+    </label>
+  </div>
+
+</div>
+
+<!-- single deal modal -->
+<div class="overlay" id="modal-manual">
+  <div class="modal">
+    <h2 id="modal-title">Add deal</h2>
+    <label>AE name</label><input id="f-ae" placeholder="e.g. Dallin" />
+    <label>Contact / office</label><input id="f-contact" placeholder="e.g. Dr. Deb" />
+    <label>Deal size ($)</label><input id="f-size" type="number" placeholder="e.g. 7800" />
+    <label>Confidence</label>
+    <select id="f-conf">
+      <option value="normal">Standard (40%)</option>
+      <option value="verbal">Verbal (90%)</option>
+      <option value="shaky">Shaky (20%)</option>
+    </select>
+    <label>Follow-up date & time</label>
+    <div class="fu-row"><input type="date" id="f-date" /><input type="time" id="f-time" /></div>
+    <label>Notes</label><textarea id="f-notes" placeholder="e.g. 45 phones, responsive…"></textarea>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModals()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveManual()">Save deal</button>
+    </div>
+  </div>
+</div>
+
+<!-- batch modal -->
+<div class="overlay" id="modal-batch">
+  <div class="modal wide">
+    <h2>Batch entry — 1-on-1 deals</h2>
+    <div class="batch-ae-bar">
+      <label>AE:</label>
+      <input id="batch-ae" placeholder="Type AE name once — applies to all deals below" />
+    </div>
+    <div class="batch-list" id="batch-list"></div>
+    <button class="btn-add-row" onclick="addBatchRow()">+ Add another deal</button>
+    <div class="modal-footer">
+      <span id="batch-count" style="font-size:12px;color:#6b6b6b;margin-right:auto"></span>
+      <button class="btn" onclick="closeModals()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveBatch()">Save all deals</button>
+    </div>
+  </div>
+</div>
+
+<!-- ai modal -->
+<div class="overlay" id="modal-ai">
+  <div class="modal">
+    <h2>Add deal with AI</h2>
+    <label>Describe the deal in plain text</label>
+    <textarea id="ai-input" style="height:85px" placeholder="e.g. Dallin has a follow-up with Dr. Deb, 7.8k, verbal close, calling today at 2pm"></textarea>
+    <div class="ai-preview" id="ai-preview"><strong style="display:block;margin-bottom:5px;font-size:13px">Parsed:</strong><div id="ai-preview-content"></div></div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModals()">Cancel</button>
+      <button class="btn btn-primary" id="ai-parse-btn" onclick="parseWithAI()">Parse with AI ↗</button>
+      <button class="btn btn-primary" id="ai-save-btn" style="display:none" onclick="saveAIParsed()">Save deal</button>
+    </div>
+  </div>
+</div>
+
+<!-- update modal -->
+<div class="overlay" id="modal-update">
+  <div class="modal">
+    <h2>Log outcome & next steps</h2>
+    <label>What happened on the call?</label>
+    <textarea id="u-notes" style="height:70px" placeholder="e.g. Good call — reviewing proposal, decision next week."></textarea>
+    <label>Next follow-up date & time</label>
+    <div class="fu-row"><input type="date" id="u-date" /><input type="time" id="u-time" /></div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModals()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveUpdate()">Save update</button>
+    </div>
+  </div>
+</div>
+
+<!-- transcript modal -->
+<div class="overlay" id="modal-record">
+  <div class="modal" style="width:580px">
+    <h2>Import 1-on-1 transcript</h2>
+    <p style="font-size:13px;color:#6b6b6b;margin-bottom:14px">Paste your transcript or upload a file (.txt, .md, .docx, .pdf). AI will ignore everything that isn't about pipeline and pull out deals — then ask you to fill in anything it couldn't figure out.</p>
+
+    <!-- input area -->
+    <div id="rec-input-wrap">
+      <textarea id="rec-transcript-input" style="width:100%;height:180px;font-family:'DM Sans',system-ui,sans-serif;font-size:13px;padding:10px 12px;border:1px solid rgba(0,0,0,0.18);border-radius:8px;background:#fff;color:#1a1a1a;outline:none;resize:vertical;line-height:1.6" placeholder="Paste transcript here — small talk, scheduling, anything. AI will filter it down to pipeline only."></textarea>
+      <div style="display:flex;align-items:center;gap:10px;margin-top:10px">
+        <label style="font-size:12px;color:#6b6b6b;display:flex;align-items:center;gap:6px;cursor:pointer;padding:6px 12px;border:1px dashed rgba(0,0,0,0.2);border-radius:8px;background:#f5f5f3;margin:0">
+          <span>📎 Upload file</span>
+          <input type="file" id="rec-file-input" accept=".txt,.md,.csv,.text" style="display:none" onchange="handleFileUpload(this)" />
+        </label>
+        <span id="rec-file-name" style="font-size:12px;color:#a0a0a0;flex:1"></span>
+        <button class="btn btn-primary" id="rec-analyze-btn" onclick="analyzeTranscript()">Extract deals →</button>
+      </div>
+    </div>
+
+    <!-- processing -->
+    <div id="rec-processing" style="display:none;text-align:center;padding:28px 0;color:#6b6b6b;font-size:13px">
+      <div style="font-weight:500;margin-bottom:4px">Scanning transcript for pipeline…</div>
+      <div style="font-size:12px;color:#a0a0a0">Filtering out small talk, extracting deals only</div>
+    </div>
+
+    <!-- clarifying questions -->
+    <div id="rec-clarify-wrap" style="display:none">
+      <div style="font-size:11px;font-weight:500;color:#854F0B;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px">⚠ A few things need your input</div>
+      <div id="rec-clarify-list" style="display:flex;flex-direction:column;gap:10px;max-height:280px;overflow-y:auto;margin-bottom:12px"></div>
+      <div style="display:flex;justify-content:flex-end">
+        <button class="btn btn-primary" onclick="applyClarifications()">Apply answers →</button>
+      </div>
+    </div>
+
+    <!-- deals found -->
+    <div id="rec-deals-wrap" style="display:none">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+        <div style="font-size:11px;font-weight:500;color:#6b6b6b;text-transform:uppercase;letter-spacing:0.06em" id="rec-deals-label">Deals found</div>
+        <button class="btn" style="font-size:11px;padding:3px 10px" onclick="resetTranscript()">← Start over</button>
+      </div>
+      <div id="rec-deals-list" style="display:flex;flex-direction:column;gap:8px;max-height:300px;overflow-y:auto"></div>
+    </div>
+
+    <div class="modal-footer" style="margin-top:16px">
+      <button class="btn" onclick="closeRecord()">Close</button>
+      <button class="btn btn-primary" id="rec-save-btn" style="display:none" onclick="saveRecordedDeals()">Save all deals</button>
+    </div>
+  </div>
+</div>
+
+<!-- cancel confirm modal -->
+<div class="overlay" id="modal-cancel">
+  <div class="modal" style="width:380px">
+    <h2>Cancel deal</h2>
+    <p style="font-size:13px;color:#6b6b6b;margin-bottom:12px">Add a note about why this deal isn't moving forward (optional).</p>
+    <label>Reason</label>
+    <textarea id="cancel-reason" style="height:60px" placeholder="e.g. Office decided not to move forward, budget constraints…"></textarea>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModals()">Keep deal</button>
+      <button class="btn" style="background:#FCEBEB;color:#A32D2D;border-color:#F7C1C1" onclick="confirmCancel()">Cancel deal</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const SK = 'pipeline_tracker_v5';
+let deals = [], editingId = null, aiParsed = null;
+const CONF_RATE = { verbal: 0.9, normal: 0.4, shaky: 0.2 };
+const CONF_DOTS = { verbal: '#3B6D11', shaky: '#BA7517', normal: '#B4B2A9' };
+const CONF_LABELS = { verbal: 'Verbal', shaky: 'Shaky', normal: 'Standard' };
+
+function uid() { return Math.random().toString(36).slice(2,10); }
+function load() { try { const r=localStorage.getItem(SK); if(r) deals=JSON.parse(r); } catch(e){} if(!deals.length) deals=seed(); }
+function save() { try { localStorage.setItem(SK, JSON.stringify(deals)); } catch(e){} }
+
+function seed() {
+  const t=new Date();
+  function at(h,m){ const d=new Date(t); d.setHours(h,m,0,0); return d.toISOString(); }
+  function inDays(n){ const d=new Date(t); d.setDate(d.getDate()+n); d.setHours(10,0,0,0); return d.toISOString(); }
+  function inMonth(){ const d=new Date(t); d.setMonth(d.getMonth()+1); d.setDate(1); return d.toISOString(); }
+  return [
+    {id:uid(),ae:'Bert',contact:'Monique',size:6000,conf:'normal',followup:at(14,0),notes:'',canceled:false},
+    {id:uid(),ae:'Bryan',contact:'Courtney',size:20000,conf:'normal',followup:inMonth(),notes:'',canceled:false},
+    {id:uid(),ae:'Colby',contact:'Danielle',size:6000,conf:'normal',followup:'',notes:'',canceled:false},
+    {id:uid(),ae:'Colby',contact:'Julie',size:2000,conf:'normal',followup:'',notes:'',canceled:false},
+    {id:uid(),ae:'Crofton',contact:'Natalia',size:7000,conf:'normal',followup:'',notes:'Responsive',canceled:false},
+    {id:uid(),ae:'Crofton',contact:'Ashley',size:5000,conf:'normal',followup:'',notes:'Responsive — trying to get director of IT',canceled:false},
+    {id:uid(),ae:'Crofton',contact:'Elise',size:5000,conf:'normal',followup:at(13,30),notes:'45 phones',canceled:false},
+    {id:uid(),ae:'Dallin',contact:'Dr. Deb',size:7800,conf:'verbal',followup:'',notes:'',canceled:false},
+    {id:uid(),ae:'Dallin',contact:'Julie',size:5600,conf:'normal',followup:'',notes:'',canceled:false},
+    {id:uid(),ae:'Dallin',contact:'Shawn',size:2500,conf:'verbal',followup:at(15,0),notes:'',canceled:false},
+    {id:uid(),ae:'Dylan',contact:'Karry',size:6700,conf:'normal',followup:'',notes:'',canceled:false},
+    {id:uid(),ae:'Dylan',contact:'Dr. Hishon',size:3000,conf:'normal',followup:'',notes:'',canceled:false},
+    {id:uid(),ae:'Dylan',contact:'Jennifer',size:3600,conf:'normal',followup:'',notes:'',canceled:false},
+    {id:uid(),ae:'Dylan',contact:'Michelle',size:7200,conf:'normal',followup:'',notes:'',canceled:false},
+    {id:uid(),ae:'Dylan',contact:'Kasha',size:7200,conf:'normal',followup:at(9,0),notes:'',canceled:false},
+    {id:uid(),ae:'Dylan',contact:'Michael',size:10900,conf:'verbal',followup:at(15,0),notes:'',canceled:false},
+    {id:uid(),ae:'Erik',contact:'Nic',size:9000,conf:'normal',followup:inDays(2),notes:'',canceled:false},
+    {id:uid(),ae:'Erik',contact:'Michelle',size:8000,conf:'normal',followup:inDays(2),notes:'',canceled:false},
+    {id:uid(),ae:'Erik',contact:'Paula',size:6000,conf:'normal',followup:inDays(2),notes:'',canceled:false},
+    {id:uid(),ae:'Erik',contact:'Phoebe',size:9000,conf:'normal',followup:at(14,0),notes:'',canceled:false},
+    {id:uid(),ae:'Haden',contact:'Raphael',size:4000,conf:'shaky',followup:inMonth(),notes:'',canceled:false},
+    {id:uid(),ae:'Mac',contact:'Karim',size:19000,conf:'normal',followup:at(14,0),notes:'',canceled:false},
+    {id:uid(),ae:'Rob',contact:'Becky',size:4000,conf:'verbal',followup:'',notes:'',canceled:false},
+    {id:uid(),ae:'Rob',contact:'7 Loco',size:0,conf:'normal',followup:at(15,0),notes:'',canceled:false},
+    {id:uid(),ae:'Rob',contact:'Cathy',size:5600,conf:'normal',followup:'',notes:'',canceled:false},
+    {id:uid(),ae:'Rob',contact:'Madi',size:8000,conf:'normal',followup:'',notes:'',canceled:false},
+    {id:uid(),ae:'Rob',contact:'Cynthia',size:10000,conf:'normal',followup:at(14,0),notes:'',canceled:false},
+  ];
+}
+
+function isOverdue(d){ return !d.canceled && d.followup && new Date(d.followup)<new Date(); }
+function isTodayUp(d){
+  if(d.canceled||!d.followup) return false;
+  const fu=new Date(d.followup),now=new Date();
+  return fu.toDateString()===now.toDateString()&&fu>=now;
+}
+function fmtFU(iso){
+  if(!iso) return '—';
+  const d=new Date(iso),now=new Date();
+  const time=d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+  return d.toDateString()===now.toDateString()?time:d.toLocaleDateString([],{month:'short',day:'numeric'})+(d.getHours()?` ${time}`:'');
+}
+function fmtK(s){ return s?'$'+(s>=1000?(s/1000).toFixed(s%1000===0?0:1)+'k':s):'—'; }
+function fmtDollar(n){ return '$'+Math.round(n/1000)+'k'; }
+
+function calcForecast(d){ return d.canceled?0:d.size*(CONF_RATE[d.conf]||0.4); }
+
+function renderRow(d,cls){
+  const cs=d.conf==='verbal'?'font-weight:500':d.conf==='shaky'?'font-style:italic':'';
+  const notesDisplay = d.canceled && d.cancelReason ? `Canceled: ${d.cancelReason}` : (d.notes||'—');
+  const actions = d.canceled
+    ? `<button class="btn-xs restore" onclick="restoreDeal('${d.id}')">Restore</button><button class="btn-xs" onclick="delDeal('${d.id}')">Del</button>`
+    : `<button class="btn-xs" onclick="openUpdate('${d.id}')">Log</button><button class="btn-xs" onclick="editDeal('${d.id}')">Edit</button><button class="btn-xs cancel" onclick="openCancel('${d.id}')">Cancel</button>`;
+  return `<tr class="${cls}" data-id="${d.id}">
+    <td><span class="ae-badge">${d.ae}</span></td>
+    <td><span class="cdot" style="background:${CONF_DOTS[d.conf]}"></span><span style="${cs}">${d.contact}</span></td>
+    <td>${fmtK(d.size)}</td>
+    <td>${fmtFU(d.followup)}</td>
+    <td class="notes-cell" title="${(notesDisplay).replace(/"/g,'&quot;')}">${notesDisplay}</td>
+    <td><div class="actions">${actions}</div></td>
+  </tr>`;
+}
+
+function render(){
+  const active=deals.filter(d=>!d.canceled);
+  const canceled=deals.filter(d=>d.canceled);
+  const overdue=active.filter(isOverdue);
+  const todayUp=active.filter(isTodayUp);
+  const showCanceled=document.getElementById('show-canceled').checked;
+  const allRows=[...active].sort((a,b)=>a.ae.localeCompare(b.ae));
+  if(showCanceled) allRows.push(...canceled.sort((a,b)=>a.ae.localeCompare(b.ae)));
+
+  // summary
+  document.getElementById('m-total').textContent=active.length;
+  document.getElementById('m-value').textContent=fmtDollar(active.reduce((s,d)=>s+d.size,0));
+  document.getElementById('m-today').textContent=todayUp.length;
+  document.getElementById('m-overdue').textContent=overdue.length;
+  const totalForecast=active.reduce((s,d)=>s+calcForecast(d),0);
+  document.getElementById('m-forecast').textContent=fmtDollar(totalForecast);
+
+  // forecast breakdown
+  const byConf={verbal:{pipe:0,fc:0},normal:{pipe:0,fc:0},shaky:{pipe:0,fc:0}};
+  active.forEach(d=>{ byConf[d.conf].pipe+=d.size; byConf[d.conf].fc+=calcForecast(d); });
+  document.getElementById('forecast-grid').innerHTML=
+    ['verbal','normal','shaky'].map(c=>`
+      <div class="forecast-item">
+        <div class="fi-label"><span class="ldot" style="background:${CONF_DOTS[c]};display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:4px;vertical-align:middle"></span>${CONF_LABELS[c]} (${CONF_RATE[c]*100}%)</div>
+        <div class="fi-val">${fmtDollar(byConf[c].fc)}</div>
+        <div class="fi-sub">${fmtDollar(byConf[c].pipe)} in pipe</div>
+      </div>`).join('')+
+    `<div class="forecast-item">
+      <div class="fi-label" style="font-weight:500">Total forecast</div>
+      <div class="fi-val total">${fmtDollar(totalForecast)}</div>
+      <div class="fi-sub">${fmtDollar(active.reduce((s,d)=>s+d.size,0))} total pipe</div>
+    </div>`;
+
+  // rep breakdown
+  const reps={};
+  active.forEach(d=>{
+    if(!reps[d.ae]) reps[d.ae]={pipe:0,fc:0,count:0};
+    reps[d.ae].pipe+=d.size; reps[d.ae].fc+=calcForecast(d); reps[d.ae].count++;
+  });
+  const repsSorted=Object.entries(reps).sort((a,b)=>b[1].pipe-a[1].pipe);
+  document.getElementById('rep-grid').innerHTML=repsSorted.map(([name,r])=>
+    `<div class="rep-chip">
+      <div class="rep-name">${name}</div>
+      <div class="rep-pipe">${fmtDollar(r.pipe)}</div>
+      <div class="rep-deals">${r.count} deal${r.count!==1?'s':''}</div>
+      <div class="rep-forecast">~${fmtDollar(r.fc)} forecast</div>
+    </div>`).join('');
+
+  // tables
+  document.getElementById('sec-overdue').style.display=overdue.length?'':'none';
+  const empty=msg=>`<tr><td colspan="6" style="color:#a0a0a0;font-style:italic;text-align:center;padding:16px">${msg}</td></tr>`;
+  document.getElementById('tbody-overdue').innerHTML=overdue.length?overdue.map(d=>renderRow(d,'row-overdue')).join(''):empty('None');
+  document.getElementById('tbody-today').innerHTML=todayUp.length?todayUp.map(d=>renderRow(d,'row-upcoming')).join(''):empty('No follow-ups scheduled for today');
+  document.getElementById('tbody-all').innerHTML=allRows.length?allRows.map(d=>renderRow(d,d.canceled?'row-canceled':isOverdue(d)?'row-overdue':isTodayUp(d)?'row-upcoming':'row-normal')).join(''):empty('No deals yet');
+}
+
+function openManual(){
+  editingId=null;
+  document.getElementById('modal-title').textContent='Add deal';
+  ['f-ae','f-contact','f-notes'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('f-size').value='';
+  document.getElementById('f-conf').value='normal';
+  document.getElementById('f-date').value=new Date().toISOString().split('T')[0];
+  document.getElementById('f-time').value='';
+  document.getElementById('modal-manual').classList.add('open');
+}
+function editDeal(id){
+  const d=deals.find(x=>x.id===id); if(!d) return;
+  editingId=id;
+  document.getElementById('modal-title').textContent='Edit deal';
+  document.getElementById('f-ae').value=d.ae;
+  document.getElementById('f-contact').value=d.contact;
+  document.getElementById('f-size').value=d.size;
+  document.getElementById('f-conf').value=d.conf;
+  document.getElementById('f-notes').value=d.notes;
+  if(d.followup){ const dt=new Date(d.followup); document.getElementById('f-date').value=dt.toISOString().split('T')[0]; document.getElementById('f-time').value=dt.toTimeString().slice(0,5); }
+  else { document.getElementById('f-date').value=''; document.getElementById('f-time').value=''; }
+  document.getElementById('modal-manual').classList.add('open');
+}
+function saveManual(){
+  const ae=document.getElementById('f-ae').value.trim(), contact=document.getElementById('f-contact').value.trim();
+  if(!ae||!contact){ alert('AE and contact are required.'); return; }
+  const dv=document.getElementById('f-date').value, tv=document.getElementById('f-time').value;
+  const followup=dv?new Date(dv+(tv?'T'+tv:'T00:00')).toISOString():'';
+  const deal={id:editingId||uid(),ae,contact,size:parseFloat(document.getElementById('f-size').value)||0,conf:document.getElementById('f-conf').value,notes:document.getElementById('f-notes').value.trim(),followup,canceled:false};
+  if(editingId){ const i=deals.findIndex(x=>x.id===editingId); deals[i]=deal; } else deals.push(deal);
+  save(); render(); closeModals();
+}
+function delDeal(id){ if(!confirm('Permanently delete this deal?')) return; deals=deals.filter(x=>x.id!==id); save(); render(); }
+
+function openCancel(id){ editingId=id; document.getElementById('cancel-reason').value=''; document.getElementById('modal-cancel').classList.add('open'); }
+function confirmCancel(){
+  const d=deals.find(x=>x.id===editingId); if(!d) return;
+  d.canceled=true; d.cancelReason=document.getElementById('cancel-reason').value.trim();
+  d.followup='';
+  save(); render(); closeModals();
+}
+function restoreDeal(id){ const d=deals.find(x=>x.id===id); if(!d) return; d.canceled=false; d.cancelReason=''; save(); render(); }
+
+function openUpdate(id){ editingId=id; document.getElementById('u-notes').value=''; document.getElementById('u-date').value=new Date().toISOString().split('T')[0]; document.getElementById('u-time').value=''; document.getElementById('modal-update').classList.add('open'); }
+function saveUpdate(){
+  const d=deals.find(x=>x.id===editingId); if(!d) return;
+  const notes=document.getElementById('u-notes').value.trim(); if(notes) d.notes=notes;
+  const dv=document.getElementById('u-date').value, tv=document.getElementById('u-time').value;
+  d.followup=dv?new Date(dv+(tv?'T'+tv:'T00:00')).toISOString():'';
+  save(); render(); closeModals();
+}
+
+function openBatch(){ document.getElementById('batch-ae').value=''; document.getElementById('batch-list').innerHTML=''; addBatchRow(); addBatchRow(); addBatchRow(); updateBatchCount(); document.getElementById('modal-batch').classList.add('open'); }
+function addBatchRow(){
+  const list=document.getElementById('batch-list');
+  const idx=list.children.length+1;
+  const today=new Date().toISOString().split('T')[0];
+  const div=document.createElement('div'); div.className='batch-row';
+  div.innerHTML=`<div class="batch-row-num">Deal ${idx}</div>
+    <div class="batch-fields">
+      <input placeholder="Contact / office" class="b-contact" />
+      <input type="number" placeholder="Size $" class="b-size" />
+      <select class="b-conf"><option value="normal">Standard</option><option value="verbal">Verbal</option><option value="shaky">Shaky</option></select>
+    </div>
+    <div class="batch-fields">
+      <input type="date" class="b-date" value="${today}" />
+      <input type="time" class="b-time" />
+    </div>
+    <input class="batch-notes-input" placeholder="Notes (optional)" />
+    <button class="btn-remove" onclick="removeBatchRow(this)">Remove</button>`;
+  list.appendChild(div); updateBatchCount();
+}
+function removeBatchRow(btn){ btn.closest('.batch-row').remove(); document.querySelectorAll('#batch-list .batch-row-num').forEach((el,i)=>el.textContent=`Deal ${i+1}`); updateBatchCount(); }
+function updateBatchCount(){ const n=document.querySelectorAll('#batch-list .batch-row').length; document.getElementById('batch-count').textContent=`${n} deal${n!==1?'s':''} queued`; }
+function saveBatch(){
+  const ae=document.getElementById('batch-ae').value.trim(); if(!ae){ alert('Please enter the AE name.'); return; }
+  let added=0;
+  document.querySelectorAll('#batch-list .batch-row').forEach(row=>{
+    const contact=row.querySelector('.b-contact').value.trim(); if(!contact) return;
+    const dv=row.querySelector('.b-date').value, tv=row.querySelector('.b-time').value;
+    deals.push({id:uid(),ae,contact,size:parseFloat(row.querySelector('.b-size').value)||0,conf:row.querySelector('.b-conf').value,notes:row.querySelector('.batch-notes-input').value.trim(),followup:dv?new Date(dv+(tv?'T'+tv:'T00:00')).toISOString():'',canceled:false});
+    added++;
+  });
+  if(!added){ alert('Add at least one contact.'); return; }
+  save(); render(); closeModals();
+}
+
+function openAI(){ document.getElementById('ai-input').value=''; document.getElementById('ai-preview').style.display='none'; document.getElementById('ai-save-btn').style.display='none'; document.getElementById('ai-parse-btn').style.display=''; aiParsed=null; document.getElementById('modal-ai').classList.add('open'); }
+async function parseWithAI(){
+  const text=document.getElementById('ai-input').value.trim(); if(!text) return;
+  const btn=document.getElementById('ai-parse-btn'); btn.textContent='Parsing…'; btn.disabled=true;
+  try {
+    const today=new Date().toISOString().split('T')[0];
+    const resp=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:500,messages:[{role:'user',content:`Extract deal info and return ONLY valid JSON, no markdown. Today is ${today}. Fields: ae, contact, size (number dollars), conf (normal|verbal|shaky), followup (ISO datetime or ""), notes. Text: "${text}"`}]})});
+    const data=await resp.json();
+    const raw=data.content.filter(b=>b.type==='text').map(b=>b.text).join('');
+    aiParsed=JSON.parse(raw.replace(/```json|```/g,'').trim()); aiParsed.id=uid(); aiParsed.canceled=false;
+    document.getElementById('ai-preview-content').innerHTML=`<strong>AE:</strong> ${aiParsed.ae} &nbsp; <strong>Contact:</strong> ${aiParsed.contact}<br><strong>Size:</strong> ${fmtK(aiParsed.size)} &nbsp; <strong>Confidence:</strong> ${CONF_LABELS[aiParsed.conf]||aiParsed.conf}<br><strong>Follow-up:</strong> ${aiParsed.followup?new Date(aiParsed.followup).toLocaleString():'—'}${aiParsed.notes?`<br><strong>Notes:</strong> ${aiParsed.notes}`:''}`;
+    document.getElementById('ai-preview').style.display=''; document.getElementById('ai-save-btn').style.display='';
+  } catch(e){ alert('Could not parse — try rephrasing or use manual entry.'); }
+  btn.textContent='Parse with AI ↗'; btn.disabled=false;
+}
+function saveAIParsed(){ if(!aiParsed) return; deals.push(aiParsed); save(); render(); closeModals(); }
+
+// ---- TRANSCRIPT ANALYSIS ----
+let parsedRecDeals = [], clarifyData = [];
+
+function openRecord(){
+  parsedRecDeals = []; clarifyData = [];
+  document.getElementById('rec-transcript-input').value = '';
+  document.getElementById('rec-file-name').textContent = '';
+  document.getElementById('rec-file-input').value = '';
+  document.getElementById('rec-input-wrap').style.display = '';
+  document.getElementById('rec-processing').style.display = 'none';
+  document.getElementById('rec-clarify-wrap').style.display = 'none';
+  document.getElementById('rec-deals-wrap').style.display = 'none';
+  document.getElementById('rec-save-btn').style.display = 'none';
+  document.getElementById('rec-analyze-btn').disabled = false;
+  document.getElementById('rec-analyze-btn').textContent = 'Extract deals →';
+  document.getElementById('modal-record').classList.add('open');
+}
+
+function closeRecord(){ closeModals(); }
+function stopRecordingClean(){}
+
+function resetTranscript(){
+  parsedRecDeals = []; clarifyData = [];
+  document.getElementById('rec-transcript-input').value = '';
+  document.getElementById('rec-file-name').textContent = '';
+  document.getElementById('rec-file-input').value = '';
+  document.getElementById('rec-input-wrap').style.display = '';
+  document.getElementById('rec-clarify-wrap').style.display = 'none';
+  document.getElementById('rec-deals-wrap').style.display = 'none';
+  document.getElementById('rec-save-btn').style.display = 'none';
+  document.getElementById('rec-analyze-btn').disabled = false;
+  document.getElementById('rec-analyze-btn').textContent = 'Extract deals →';
+}
+
+function handleFileUpload(input){
+  const file = input.files[0];
+  if(!file) return;
+  document.getElementById('rec-file-name').textContent = file.name;
+  const reader = new FileReader();
+  reader.onload = e => { document.getElementById('rec-transcript-input').value = e.target.result; };
+  reader.onerror = () => alert('Could not read file. Try copying and pasting the text instead.');
+  reader.readAsText(file);
+}
+
+async function analyzeTranscript(){
+  const transcript = document.getElementById('rec-transcript-input').value.trim();
+  if(!transcript){ alert('Please paste a transcript or upload a file first.'); return; }
+  document.getElementById('rec-input-wrap').style.display = 'none';
+  document.getElementById('rec-processing').style.display = '';
+  document.getElementById('rec-clarify-wrap').style.display = 'none';
+  document.getElementById('rec-deals-wrap').style.display = 'none';
+  document.getElementById('rec-save-btn').style.display = 'none';
+
+  const today = new Date().toISOString().split('T')[0];
+  const knownAEs = [...new Set(deals.map(d => d.ae))].join(', ') || 'unknown';
+
+  try {
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514', max_tokens: 3000,
+        messages: [{ role: 'user', content: `You are a sales pipeline assistant helping a sales manager extract deal information from a 1-on-1 meeting transcript.
+
+TASK: Extract only pipeline/deal information. Completely ignore: small talk, scheduling logistics, personal conversation, team culture topics, anything not about a specific prospect or office.
+
+Known AEs on this team: ${knownAEs}
+Today's date: ${today}
+
+Return a JSON object with two keys:
+1. "deals" - array of deal objects extracted (may be empty if none found)
+2. "questions" - array of clarifying question objects for anything uncertain
+
+Each DEAL object:
+- id: leave as ""
+- ae: rep first name. Use known AEs if name matches. If genuinely unclear which rep owns this deal, set ae to "UNKNOWN"
+- contact: prospect/office name (string). Required — skip deal if unknown.
+- size: dollar amount as number (7800 for $7.8k). Set to -1 if not mentioned (triggers clarification).
+- conf: "verbal" if committed/basically closed, "shaky" if hard to reach or very uncertain, "normal" for standard
+- followup: ISO date string (YYYY-MM-DD) if a follow-up date was mentioned (NO time — just date), else ""
+- notes: 1-2 tight sentences on key context: objections, next steps, who to reach, timing. Short enough for a compact notes field.
+- canceled: false
+
+Each QUESTION object (only generate if truly needed):
+- dealIndex: index of the deal in the deals array this question is about
+- field: the field name ("ae", "size", "followup")
+- question: a short, specific question to ask the manager (e.g. "Which rep owns the Dr. Smith deal?" or "What's the deal size for the Westside Dental deal?")
+- type: "text" for open text, "date" for a date picker, "select" for ae selection
+- options: for type "select" only — array of AE name strings from the known list
+
+Rules:
+- Only ask about ae if it is genuinely ambiguous (not just mentioned indirectly)
+- Only ask about size if it was never mentioned
+- Only ask about followup if there is clear intent to follow up but no date was given
+- Never ask about fields you can reasonably infer
+- Never ask about time — only dates
+- If a deal has no ambiguity, add no question for it
+
+Transcript:
+"""
+${transcript}
+"""
+
+Return ONLY the JSON object, no markdown.` }]
+      })
+    });
+    const data = await resp.json();
+    if(data.error) throw new Error('API error: ' + (data.error.message || JSON.stringify(data.error)));
+    const raw = data.content.filter(b => b.type === 'text').map(b => b.text).join('');
+    // Extract JSON object from response robustly
+    let result;
+    try {
+      // Try direct parse first
+      result = JSON.parse(raw.replace(/```json|```/g, '').trim());
+    } catch(parseErr) {
+      // Try to find JSON object in the text
+      const match = raw.match(/\{[\s\S]*\}/);
+      if(match) result = JSON.parse(match[0]);
+      else throw new Error('Could not parse AI response. Raw: ' + raw.slice(0, 200));
+    }
+    // Handle both {deals,questions} format and plain array fallback
+    let dealsArr = Array.isArray(result) ? result : (result.deals || []);
+    let questionsArr = Array.isArray(result) ? [] : (result.questions || []);
+    parsedRecDeals = dealsArr.map((d, i) => ({ ...d, id: uid(), canceled: false, conf: d.conf || 'normal', _index: i }));
+    clarifyData = questionsArr.filter(q => parsedRecDeals[q.dealIndex]);
+
+    document.getElementById('rec-processing').style.display = 'none';
+
+    if(clarifyData.length) {
+      renderClarifyQuestions();
+    } else {
+      renderRecDeals();
+    }
+  } catch(e) {
+    document.getElementById('rec-processing').style.display = 'none';
+    document.getElementById('rec-input-wrap').style.display = '';
+    document.getElementById('rec-analyze-btn').disabled = false;
+    document.getElementById('rec-analyze-btn').textContent = 'Extract deals →';
+    alert('Error: ' + (e && e.message ? e.message : JSON.stringify(e)));
+  }
+}
+
+function renderClarifyQuestions(){
+  const list = document.getElementById('rec-clarify-list');
+  const knownAEs = [...new Set(deals.map(d => d.ae))];
+
+  list.innerHTML = clarifyData.map((q, qi) => {
+    const deal = parsedRecDeals[q.dealIndex];
+    const dealLabel = `<span style="font-weight:500">${deal.contact || 'Unknown contact'}</span>`;
+    let input = '';
+    if(q.type === 'date'){
+      input = `<input type="date" id="cq-${qi}" style="font-family:'DM Sans',system-ui,sans-serif;font-size:13px;padding:6px 9px;border:1px solid rgba(0,0,0,0.18);border-radius:6px;background:#fff;color:#1a1a1a;outline:none" />`;
+    } else if(q.type === 'select'){
+      const opts = (q.options || knownAEs).map(o => `<option value="${o}">${o}</option>`).join('');
+      input = `<select id="cq-${qi}" style="font-family:'DM Sans',system-ui,sans-serif;font-size:13px;padding:6px 9px;border:1px solid rgba(0,0,0,0.18);border-radius:6px;background:#fff;color:#1a1a1a;outline:none"><option value="">— select AE —</option>${opts}</select>`;
+    } else {
+      input = `<input type="text" id="cq-${qi}" placeholder="your answer" style="font-family:'DM Sans',system-ui,sans-serif;font-size:13px;padding:6px 9px;border:1px solid rgba(0,0,0,0.18);border-radius:6px;background:#fff;color:#1a1a1a;outline:none;width:180px" />`;
+    }
+    return `<div style="background:#FAEEDA;border:1px solid rgba(133,79,11,0.2);border-radius:8px;padding:11px 14px">
+      <div style="font-size:12px;color:#854F0B;margin-bottom:6px">For ${dealLabel}: ${q.question}</div>
+      <div style="display:flex;align-items:center;gap:8px">${input}<span style="font-size:11px;color:#a0a0a0">Skip to leave blank</span></div>
+    </div>`;
+  }).join('');
+
+  document.getElementById('rec-clarify-wrap').style.display = '';
+}
+
+function applyClarifications(){
+  clarifyData.forEach((q, qi) => {
+    const el = document.getElementById(`cq-${qi}`);
+    if(!el || !el.value.trim()) return;
+    const deal = parsedRecDeals[q.dealIndex];
+    if(q.field === 'ae') deal.ae = el.value.trim();
+    else if(q.field === 'size'){
+      const n = parseFloat(el.value.replace(/[^0-9.]/g,''));
+      if(!isNaN(n)) deal.size = n > 500 ? n : n * 1000; // handle "7.8" as 7800
+    }
+    else if(q.field === 'followup'){
+      if(el.value) deal.followup = new Date(el.value + 'T00:00').toISOString();
+    }
+  });
+  // fix any -1 sizes
+  parsedRecDeals.forEach(d => { if(d.size === -1) d.size = 0; });
+  document.getElementById('rec-clarify-wrap').style.display = 'none';
+  renderRecDeals();
+}
+
+function renderRecDeals(){
+  document.getElementById('rec-processing').style.display = 'none';
+  document.getElementById('rec-clarify-wrap').style.display = 'none';
+  const label = parsedRecDeals.length
+    ? `${parsedRecDeals.length} deal${parsedRecDeals.length !== 1 ? 's' : ''} found — review before saving`
+    : 'No pipeline deals found in this transcript';
+  document.getElementById('rec-deals-label').textContent = label;
+  document.getElementById('rec-deals-list').innerHTML = parsedRecDeals.map((d, i) => {
+    const missingAE = !d.ae || d.ae === 'UNKNOWN';
+    const missingSize = !d.size;
+    const warnings = [missingAE ? '⚠ AE unknown' : '', missingSize ? '⚠ Size unknown' : ''].filter(Boolean).join(' · ');
+    return `<div style="background:#f5f5f3;border:1px solid rgba(0,0,0,0.08);border-radius:8px;padding:12px 14px;position:relative">
+      <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:${d.notes||warnings?'7':'0'}px;padding-right:64px">
+        <div><div style="font-size:10px;color:#a0a0a0;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:2px">AE</div><div style="font-size:13px;font-weight:500;color:${missingAE?'#A32D2D':'#1a1a1a'}">${d.ae||'?'}</div></div>
+        <div><div style="font-size:10px;color:#a0a0a0;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:2px">Contact</div><div style="font-size:13px;font-weight:500">${d.contact||'?'}</div></div>
+        <div><div style="font-size:10px;color:#a0a0a0;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:2px">Size</div><div style="font-size:13px;font-weight:500;color:${missingSize?'#a0a0a0':'#1a1a1a'}">${fmtK(d.size)}</div></div>
+        <div><div style="font-size:10px;color:#a0a0a0;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:2px">Confidence</div><div style="font-size:13px;font-weight:500">${CONF_LABELS[d.conf]||d.conf}</div></div>
+        ${d.followup?`<div><div style="font-size:10px;color:#a0a0a0;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:2px">Follow-up</div><div style="font-size:13px;font-weight:500">${new Date(d.followup).toLocaleDateString([],{month:'short',day:'numeric'})}</div></div>`:''}
+      </div>
+      ${d.notes?`<div style="font-size:12px;color:#6b6b6b;font-style:italic;line-height:1.5;margin-bottom:${warnings?'4':'0'}px">${d.notes}</div>`:''}
+      ${warnings?`<div style="font-size:11px;color:#854F0B">${warnings}</div>`:''}
+      <button onclick="removeRecDeal(${i})" style="position:absolute;top:10px;right:10px;font-family:'DM Sans',system-ui,sans-serif;font-size:11px;padding:2px 8px;border:1px solid rgba(0,0,0,0.1);border-radius:4px;cursor:pointer;background:#fff;color:#a0a0a0">Remove</button>
+    </div>`;
+  }).join('') || '<div style="color:#a0a0a0;font-style:italic;text-align:center;padding:16px;font-size:13px">No deals extracted — try a different transcript</div>';
+  document.getElementById('rec-deals-wrap').style.display = '';
+  document.getElementById('rec-save-btn').style.display = parsedRecDeals.length ? '' : 'none';
+}
+
+function removeRecDeal(i){ parsedRecDeals.splice(i,1); renderRecDeals(); }
+
+function saveRecordedDeals(){
+  if(!parsedRecDeals.length) return;
+  parsedRecDeals.forEach(d => { if(d.size===-1) d.size=0; deals.push(d); });
+  save(); render(); closeRecord();
+}
+// ---- END TRANSCRIPT ANALYSIS ----
+
+
+function closeModals(){ document.querySelectorAll('.overlay').forEach(m=>m.classList.remove('open')); editingId=null; aiParsed=null; stopRecordingClean(); }
+document.querySelectorAll('.overlay').forEach(o=>o.addEventListener('click',e=>{ if(e.target===o) closeModals(); }));
+
+document.getElementById('today-label').textContent=new Date().toLocaleDateString([],{weekday:'long',month:'long',day:'numeric',year:'numeric'});
+load(); render();
+setInterval(render,60000);
+</script>
+</body>
+</html>
